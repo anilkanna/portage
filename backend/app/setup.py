@@ -6,6 +6,13 @@ from .api.deps import PERMS
 from .db import session_for
 from .security import hash_password
 
+# Also on every later start: a restored database on a new server, or a changed password in .env
+if (own := os.environ.get("PORTAGE_OWNER_DATABASE_URL")) and (apw := os.environ.get("PORTAGE_APP_DB_PASSWORD")):
+    import sqlalchemy as sa
+    from sqlalchemy.pool import NullPool
+    with sa.create_engine(own, poolclass=NullPool, hide_parameters=True).begin() as c:
+        c.exec_driver_sql("alter role portage_app login nosuperuser nobypassrls password '" + apw.replace("'", "''").replace("%", "%%") + "'")
+
 with session_for() as db:
     for k, v in PERMS.items(): db.merge(M.Permission(code=k, description=v))
     db.flush()

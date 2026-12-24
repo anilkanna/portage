@@ -124,6 +124,7 @@ services:
     profiles: [monitoring]
     restart: unless-stopped
     command: run /etc/alloy/config.alloy
+    environment: { PROJECT: "${COMPOSE_PROJECT_NAME:-portage}" }
     volumes: ["./infrastructure/alloy.config:/etc/alloy/config.alloy:ro", "/var/run/docker.sock:/var/run/docker.sock:ro"]
     networks: [internal]
   grafana:

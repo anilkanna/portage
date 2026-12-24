@@ -6,7 +6,7 @@ Safety rules
 * A job holds a lease. A worker that lost its lease stops at the next commit.
 * Listing position and change cursor are stored after every page.
 * Source mailboxes are only read, nothing in the engine can delete or change them."""
-import logging, os, random, socket, threading, time, uuid
+import hashlib, logging, os, random, socket, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select, text, update
@@ -382,7 +382,9 @@ class Run:
 
     def one(self, item_id, ref, dest, recover):
         """Runs in a thread: network and conversion only, no database."""
-        stamp = f"{self.map.id.hex[:12]}-{item_id.hex}"
+        # The mark depends only on the source item, so it is the same again after a restore of an older database
+        stamp = f"{self.map.id.hex[:12]}-{hashlib.sha256(f'{self.w}:{ref.id}'.encode()).hexdigest()[:32]}"
+        recover = recover or bool(self.cfg.get("recheck"))
         with self.pool_errors("source"):
             it = self.src.read_item(self.src_user, self.w, ref, "native" if self.native else self.dst.platform)
         if not dest and self.w == MAIL and (why := self.filters.check(it)): return {"result": "skipped", "reason": why, "size": it.size}

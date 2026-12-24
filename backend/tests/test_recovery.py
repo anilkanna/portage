@@ -41,6 +41,19 @@ def test_lost_answers_with_twins_and_missing_ids(w, sp, dp):
 
 
 @pytest.mark.parametrize("sp,dp", DIRS)
+def test_older_backup_does_not_copy_twice(w, sp, dp):
+    """The database is older than the copies: the platform has forgotten them, the destination has them."""
+    src, dst, maps = pair(w, sp, dp, "rich", ("a",)); pid = w.project(sp, dp, src, dst, maps); w.run(pid); (d,) = maps.values()
+    n = lambda: {k: len(w.dump(d)[k]) for k in ("messages", "events", "contacts")}
+    before = n(); done = len(w.q(M.ItemMapping, project_id=pid))
+    with session_for(w.t) as db:
+        for T in (M.MigrationError, M.ItemMapping, M.MigrationItem): db.query(T).filter(T.project_id == pid).delete()
+        db.query(M.SyncCheckpoint).delete()
+        p = db.get(M.MigrationProject, pid); p.config = {**p.config, "recheck": True}
+    w.run(pid); assert n() == before and len(w.q(M.ItemMapping, project_id=pid)) == done; same(w, maps)
+
+
+@pytest.mark.parametrize("sp,dp", DIRS)
 def test_worker_dies_in_the_middle(w, sp, dp, monkeypatch):
     src, dst, maps = pair(w, sp, dp, "plain", ("a",), messages=60); pid = w.project(sp, dp, src, dst, maps, ("mail",)); bid = w.start(pid)
     real, n = runner.Run.commit, {"c": 0}
