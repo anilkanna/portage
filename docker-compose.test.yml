@@ -8,6 +8,7 @@ x-sim: &sim
   PORTAGE_MS_LOGIN_URL: http://sim:9000/ms
   PORTAGE_GRAPH_URL: http://sim:9000/graph/v1.0
   PORTAGE_STALE_SECONDS: "30"
+  PORTAGE_SIM_RATE_SCALE: ${SIM_RATE_SCALE:-1}
   PORTAGE_ALLOW_PRIVATE_HOSTS: "1"
 services:
   sim:

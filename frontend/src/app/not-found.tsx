@@ -1,0 +1,1 @@
+export default function NotFound() { return <main className="grid min-h-dvh place-items-center p-6 text-center"><div><h1 className="text-xl font-semibold">This page does not exist</h1><p className="mt-1 text-mute">The address may be old or misspelled.</p><a className="mt-3 inline-block font-medium text-link underline" href="/dashboard">Go to the dashboard</a></div></main>; }

@@ -26,7 +26,7 @@ def me(a, db):
 @r.post("/login")
 def login(b: Login, req: Request, res: Response, db=Depends(get_db)):
     from .deps import load_session
-    throttle("login:" + ip(req), 20, 300); throttle("login:" + sha(b.email.lower()), 10, 300)
+    throttle("login:" + ip(req), 100, 300); throttle("login:" + sha(b.email.lower()), 20, 300)   # one office often shares one address
     db.info["tenant"] = SYSTEM
     u = db.query(M.User).filter(func.lower(M.User.email) == b.email.strip().lower()).one_or_none()
     ok = check_password(u.password_hash if u else None, b.password)

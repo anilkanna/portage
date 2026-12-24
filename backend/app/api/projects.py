@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_
+from sqlalchemy import func, literal_column, or_
 from .. import models as M, storage, worker
 from ..config import settings
 from ..db import SessionLocal, set_tenant
@@ -20,6 +20,7 @@ from ..services.events import audit, smtp_send
 from .deps import COOKIE, actor, fetch, get_db, ip, like, load_session, need, page, project, throttle
 
 r = APIRouter(prefix="/api")
+HOUR = literal_column("'hour'")
 P, WL = M.MigrationProject, ("mail", "calendar", "contacts")
 PAIRS = {("google", "microsoft"), ("microsoft", "google"), ("google", "google"), ("microsoft", "microsoft"), ("imap", "microsoft"), ("imap", "google"), ("archive", "microsoft"), ("archive", "google")}
 
@@ -402,7 +403,7 @@ def dashboard(a=Depends(need("project.view")), db=Depends(get_db)):
     by = {}
     for p in ps: by[p.status] = by.get(p.status, 0) + 1
     n = M.now(); hrs = {}
-    for h, c, s in db.query(func.date_trunc("hour", I.updated_at), func.count(), func.coalesce(func.sum(I.size), 0)).filter(I.project_id.in_(ids), I.state == "done", I.updated_at > n - timedelta(hours=24)).group_by(func.date_trunc("hour", I.updated_at)): hrs[h.strftime("%Y-%m-%dT%H")] = (c, int(s))
+    for h, c, s in db.query(func.date_trunc(HOUR, I.updated_at), func.count(), func.coalesce(func.sum(I.size), 0)).filter(I.project_id.in_(ids), I.state == "done", I.updated_at > n - timedelta(hours=24)).group_by(func.date_trunc(HOUR, I.updated_at)): hrs[h.strftime("%Y-%m-%dT%H")] = (c, int(s))
     slots = [(n - timedelta(hours=k)).strftime("%Y-%m-%dT%H") for k in range(23, -1, -1)]
     W = M.MigrationJob
     return {"projects": len(ps), "by_status": by, "running": [js(p, db) for p in ps if p.status == "running"][:10], "recent": [js(p, db) for p in ps[:6]], "items": {"done": it.get("done", 0) + it.get("update", 0), "waiting": it.get("pending", 0) + it.get("writing", 0), "skipped": it.get("skipped", 0), "failed": it.get("failed", 0) + it.get("dead", 0)},

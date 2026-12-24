@@ -2,6 +2,7 @@
 import statistics
 from datetime import timedelta
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import distinct_on
 from .. import models as M
 from ..providers.errors import CATALOG
 from ..providers.mime import esc
@@ -51,7 +52,7 @@ def risk(db, p):
     f, env, r = [], environment(db, p), _rows(db, p)
     add = lambda pts, why, do: f.append({"points": pts, "reason": why, "advice": do})
     if not r: return {"score": None, "level": "unknown", "factors": [], "note": "Run a discovery first."}
-    bad = db.query(M.UserMapping).filter_by(project_id=p.id, excluded=False).filter(M.UserMapping.status != "valid").count()
+    bad = db.query(M.UserMapping).filter_by(project_id=p.id, excluded=False).filter(M.UserMapping.status != "valid", M.UserMapping.kind != "group").count()
     mapped = db.query(M.UserMapping).filter_by(project_id=p.id, excluded=False).count()
     if not mapped: add(15, "No mailbox is mapped", "Create the mapping")
     if bad: add(min(25, 5 + 100 * bad // max(1, mapped) // 4), f"{bad} of {mapped} mappings have problems", "Correct them on the mapping page")
@@ -124,7 +125,7 @@ def errors(db, p):
 def progress(db, p):
     J, I = M.MigrationJob, M.MigrationItem
     by = {}
-    for m, _, st in db.query(J.mapping_id, J.workload, J.status).filter_by(project_id=p.id).distinct(J.mapping_id, J.workload).order_by(J.mapping_id, J.workload, J.created_at.desc()): by.setdefault(m, []).append(st)
+    for m, _, st in db.query(J.mapping_id, J.workload, J.status).filter_by(project_id=p.id).ext(distinct_on(J.mapping_id, J.workload)).order_by(J.mapping_id, J.workload, J.created_at.desc()): by.setdefault(m, []).append(st)
     cls = lambda s: "failed" if "failed" in s else "in_progress" if any(x in ("running", "queued") for x in s) else "pending" if "pending" in s else "attention" if "completed_errors" in s else "cancelled" if "cancelled" in s else "completed"
     users = {k: 0 for k in ("completed", "attention", "pending", "in_progress", "failed", "cancelled")}
     for s in by.values(): users[cls(s)] += 1

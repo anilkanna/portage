@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+:root {
+  color-scheme: light;
+  --brand: #0c6b5e; --on-brand: #fff;
+  --page: #f4f5f2; --card: #ffffff; --sunk: #ecefea; --line: #dbdfd8; --ink: #16201d; --mute: #5a6862; --link: color-mix(in oklab, var(--brand) 88%, black);
+  --good: #08722c; --good-bg: #e2f3e6; --warn: #8a5300; --warn-bg: #fdf0d6; --bad: #b3261e; --bad-bg: #fce7e5; --info: #1c5cb0; --info-bg: #e5eefb;
+  --series: #257de0; --s-done: #0c8a5c; --s-skip: #9aa59f; --s-wait: #c9d1cb; --s-fail: #d2372d;
+}
+[data-theme=dark] {
+  color-scheme: dark;
+  --page: #111614; --card: #191f1c; --sunk: #222a26; --line: #303a35; --ink: #e8eeea; --mute: #9dada5; --link: color-mix(in oklab, var(--brand) 45%, white);
+  --good: #6ed28b; --good-bg: #16331f; --warn: #f0b95a; --warn-bg: #3a2b0e; --bad: #ff9a91; --bad-bg: #431b18; --info: #8dbcf7; --info-bg: #182c47;
+  --series: #338ced; --s-done: #28a876; --s-skip: #75837c; --s-wait: #46524c; --s-fail: #ec6157;
+}
+@theme inline {
+  --color-brand: var(--brand); --color-onbrand: var(--on-brand); --color-page: var(--page); --color-card: var(--card); --color-sunk: var(--sunk); --color-line: var(--line); --color-ink: var(--ink); --color-mute: var(--mute); --color-link: var(--link);
+  --color-good: var(--good); --color-goodbg: var(--good-bg); --color-warn: var(--warn); --color-warnbg: var(--warn-bg); --color-bad: var(--bad); --color-badbg: var(--bad-bg); --color-info: var(--info); --color-infobg: var(--info-bg);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", system-ui, "Ubuntu", "Cantarell", "Noto Sans", sans-serif; --font-mono: ui-monospace, "Cascadia Code", "SF Mono", "Ubuntu Mono", monospace;
+}
+body { background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.5; }
+button:not(:disabled), [role=button], select, summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+dialog::backdrop { background: rgb(10 16 13 / .5); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@layer base { .grid > * { min-width: 0; } }

@@ -70,7 +70,7 @@ def user_mail(project, domain, platform):
 
 Hello,
 
-your mailbox at {domain} moves to {app} on [DATE].
+Your mailbox at {domain} moves to {app} on [DATE].
 
 What you do:
 1. From [DATE, TIME] sign in at {url} with your usual address and the password you got from IT.
