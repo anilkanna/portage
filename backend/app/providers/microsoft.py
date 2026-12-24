@@ -13,7 +13,7 @@ from ..config import settings
 from . import calendar as C, contacts as K, mime
 from .base import CAL, CON, MAIL, Container, Created, Item, Page, Provider, Ref
 from .errors import ProviderError
-from .http import Api
+from .http import Api, signing_key
 
 ROLES = {  # permission: (why, needed for reading, needed for writing, also satisfied by)
     "User.Read.All": ("List users and mailbox settings", True, True, ("User.ReadWrite.All", "Directory.Read.All")),
@@ -87,7 +87,7 @@ class Microsoft(Provider):
                     x5t = base64.urlsafe_b64encode(cert.fingerprint(hashes.SHA256())).decode().rstrip("=")
                     d["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
                     d["client_assertion"] = jwt.encode({"aud": f"https://login.microsoftonline.com/{self.creds['tenant']}/oauth2/v2.0/token", "iss": d["client_id"], "sub": d["client_id"], "jti": str(uuid.uuid4()), "nbf": n, "exp": n + 600},
-                                                       self.creds["private_key"], "PS256", headers={"x5t#S256": x5t})
+                                                       signing_key(self.creds["private_key"]), "PS256", headers={"x5t#S256": x5t})
                 else:
                     d["client_secret"] = self.creds["client_secret"]
                 try:

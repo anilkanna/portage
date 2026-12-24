@@ -1,5 +1,5 @@
 """HTTP client with retry rules shared by all adapters. Never logs bodies, tokens or message content."""
-import email.utils, random, time
+import email.utils, functools, random, time
 import httpx
 from ..config import settings
 from .errors import ProviderError
@@ -19,10 +19,21 @@ def retry_after(resp) -> float:
             return 0.0
 
 
+@functools.lru_cache(1)
+def tls(): return httpx.create_ssl_context()      # reading the certificate list takes 4 ms, so it is done once per process
+
+
+@functools.lru_cache(64)
+def signing_key(pem: str):
+    """The key is read once per process, that takes 40 ms. It stays only in memory."""
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    return load_pem_private_key(pem.encode(), None)
+
+
 class Api:
     def __init__(self, provider: str, token, limiter, classify):
         self.provider, self.token, self.limiter, self.classify = provider, token, limiter, classify
-        self.http = httpx.Client(timeout=httpx.Timeout(120, connect=15), limits=httpx.Limits(max_connections=16), follow_redirects=False)
+        self.http = httpx.Client(verify=tls(), timeout=httpx.Timeout(120, connect=15), limits=httpx.Limits(max_connections=16), follow_redirects=False)
 
     def close(self): self.http.close()
 

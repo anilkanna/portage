@@ -9,7 +9,7 @@ from ..config import settings
 from . import calendar as C, contacts as K, mime
 from .base import CAL, CON, MAIL, Container, Created, Item, Page, Provider, Ref
 from .errors import ProviderError
-from .http import Api
+from .http import Api, signing_key
 
 S = "https://www.googleapis.com/auth/"
 SCOPES = {  # scope: (why, needed for reading, needed for writing)
@@ -87,7 +87,7 @@ class Google(Provider):
         if self.creds["mode"] == "service_account":
             key, t = self.creds["key"], int(time.time())
             a = jwt.encode({"iss": key["client_email"], "sub": user, "scope": " ".join(scopes), "aud": "https://oauth2.googleapis.com/token", "iat": t, "exp": t + 3600},
-                           key["private_key"], "RS256", headers={"kid": key.get("private_key_id", "")})
+                           signing_key(key["private_key"]), "RS256", headers={"kid": key.get("private_key_id", "")})
             return self._exchange({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": a})
         return self._exchange({"grant_type": "refresh_token", "refresh_token": self.creds["refresh_token"], "client_id": self.creds["client_id"], "client_secret": self.creds["client_secret"]})
 

@@ -214,10 +214,14 @@ def google_steps(write):
             "Open admin.google.com, Security, Access and data control, API controls, Manage domain-wide delegation, Add new.", "Paste the client ID and the scope list from this page.", "Wait some minutes, then test the connection here with the address of a super administrator."]}
 
 
+WORDS = {"google": "Google Workspace", "microsoft": "Microsoft 365", "imap": "IMAP server", "archive": "uploaded files", "completed_errors": "completed with errors", "prestage": "pre-stage", "attention": "needs attention", "synced": "synchronised"}
+word = lambda x: WORDS.get(x, x)
+
+
 def summary(db, p):
     e, pr, v = environment(db, p), progress(db, p), validation(db, p)
     i = pr["items"]
-    t = [f"Project {p.name}: migration from {p.source_platform} to {p.dest_platform}.", f"Scope: {pr['users']['selected']} mailbox(es), {e['total_gb']} GB known size.",
+    t = [f"Project {p.name}: migration from {word(p.source_platform)} to {word(p.dest_platform)}.", f"Scope: {pr['users']['selected']} mailbox(es), {e['total_gb']} GB known size.",
          f"Copied so far: {i['done']} of {i['discovered']} found items ({gb(i['bytes'])} GB). Skipped by rule: {i['skipped']}. Failed: {i['failed']}. Waiting: {i['waiting']}."]
     t.append("No validation was made, so the result is not confirmed yet." if not v["checked"] else "Validation: " + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in v["results"].items()) + f". Missing items: {v['missing']}. Items with differences: {v['mismatch']}.")
     return " ".join(t)

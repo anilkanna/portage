@@ -1,6 +1,6 @@
 """Background processes. Queues: migrate (mailbox jobs), default (scans, validation, reports), beat for the clock."""
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 from celery import Celery
 from celery.signals import setup_logging, worker_process_init
 from sqlalchemy import delete, func, text
@@ -154,6 +154,19 @@ def housekeeping():
                          ("bytes_done", db.query(func.coalesce(func.sum(M.MigrationJob.bytes), 0)).filter_by(tenant_id=t.id).scalar())):
                 u = db.query(M.UsageMetric).filter_by(tenant_id=t.id, day=day, metric=k).one_or_none() or M.UsageMetric(tenant_id=t.id, day=day, metric=k)
                 u.value = int(v); db.add(u)
+        secrets_end(db)
+
+
+def secrets_end(db):
+    """One message 30, 7 and 1 day(s) before a secret or certificate ends, and one when it has ended."""
+    from .services.events import notify
+    for c in db.query(M.ProviderConnection).filter(M.ProviderConnection.details["secret_expires"].astext > ""):
+        try: left = (date.fromisoformat(c.details["secret_expires"][:10]) - M.now().date()).days
+        except ValueError: continue
+        step = -1 if left < 0 else next((s for s in (1, 7, 30) if left <= s), None)
+        if step is None or c.details.get("warned") == step: continue
+        c.details = {**c.details, "warned": step}
+        notify(db, c.tenant_id, None, "error" if left < 0 else "warning", f"The sign-in of \"{c.name}\" " + ("has ended" if left < 0 else f"ends in {left} day(s)"), "Open Connections and renew the sign-in. Runs stop when it is not valid any more.", "connection.secret_ends", {"connection": str(c.id)})
 
 
 def used_mailboxes(db, tenant):

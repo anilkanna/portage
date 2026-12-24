@@ -12,6 +12,16 @@ from simulators.app import raw_msg
 PW = "Correct-Horse-7-Battery"
 
 
+def test_secret_reminder(w):
+    from datetime import timedelta
+    c = w.conn("google", "read", "a@a.example", check=False)
+    with session_for(w.t) as db:
+        x = db.get(M.ProviderConnection, c); x.details = {**x.details, "secret_expires": (M.now() + timedelta(days=5)).date().isoformat()}
+    for _ in range(2):
+        with session_for() as db: worker.secrets_end(db)
+    n = [x for x in w.q(M.Notification) if "ends in 5 day(s)" in x.title]; assert len(n) == 1
+
+
 class User:
     def __init__(self, email, pw=PW, code=""):
         self.c = TestClient(app, base_url="http://testserver"); self.r = self.c.post("/api/auth/login", json={"email": email, "password": pw, "code": code}, headers={"x-real-ip": str(uuid.uuid4())}); self.csrf = self.r.json().get("csrf", "") if self.r.status_code == 200 else ""
@@ -40,6 +50,8 @@ def test_sign_in_rules(env):
     assert TestClient(app).get("/api/projects").status_code == 401
     s = a("POST", "/auth/mfa/setup"); a("POST", "/auth/mfa/enable", 400, json={"code": "000000"}); t = pyotp.TOTP(s["secret"]); code = t.now(); a("POST", "/auth/mfa/enable", json={"code": code})
     assert User(e).r.json()["detail"] == "mfa_code_required" and User(e, code=code).r.status_code == 401, "a code works only once"
+    root = User(env.users["root"]); root("POST", f"/platform/switch/{env.t}"); me = next(u for u in root("GET", "/users") if u["email"] == e)      # phone lost: another administrator helps
+    ch = {"email": e, "name": me["name"], "roles": [x["id"] for x in me["roles"]], "reset_mfa": True}; a("PUT", f"/users/{me['id']}", 400, json=ch); root("PUT", f"/users/{me['id']}", json=ch); a("GET", "/projects", 401); a = User(e); assert a.r.status_code == 200
     a("POST", "/auth/password", 400, json={"current": PW, "new": "short"}); b = User(env.users["eng"]); b("POST", "/auth/password", json={"current": PW, "new": PW + "x"}); assert User(env.users["eng"]).r.status_code == 401
     for _ in range(8): User(env.users["audit"], "bad")
     assert User(env.users["audit"]).r.status_code == 429

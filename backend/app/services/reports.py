@@ -22,8 +22,8 @@ def build(db, p, kind):
     intro = []
     if kind == "project":
         r = X.risk(db, p); intro = [X.summary(db, p)]
-        cols, rows = ["Topic", "Value"], [["Source", p.source_platform], ["Destination", p.dest_platform], ["Status", p.status], ["Created", d(p.created_at)], ["Closed", d(p.closed_at)], ["Risk score", f"{r['score']} ({r['level']})"]]
-        rows += [["Run: " + b.name, f"{b.run_type}, {b.status}, {d(b.started_at)} to {d(b.finished_at)}"] for b in db.query(M.MigrationBatch).filter_by(project_id=p.id).order_by(M.MigrationBatch.created_at)]
+        cols, rows = ["Topic", "Value"], [["Source", X.word(p.source_platform)], ["Destination", X.word(p.dest_platform)], ["Status", X.word(p.status)], ["Created", d(p.created_at)], ["Closed", d(p.closed_at) or "not yet"], ["Risk score", f"{r['score']} ({r['level']})"]]
+        rows += [["Run: " + b.name, f"{X.word(b.run_type)}, {X.word(b.status)}, {d(b.started_at)} to {d(b.finished_at)}"] for b in db.query(M.MigrationBatch).filter_by(project_id=p.id).order_by(M.MigrationBatch.created_at)]
         rows += [["Known change", x] for x in X.compatibility(db, p)]
     elif kind in ("users", "calendar", "contacts", "transfer"):
         cols = ["Source", "Destination", "Workload", "Found", "Copied", "Skipped", "Failed", "Waiting", "MB"]
@@ -98,7 +98,7 @@ def render(title, intro, cols, rows, fmt, name="Portage"):
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     st, o = getSampleStyleSheet(), io.BytesIO()
-    small = ParagraphStyle("s", parent=st["Normal"], fontSize=6.5, leading=8, wordWrap="CJK")
+    small = ParagraphStyle("s", parent=st["Normal"], fontSize=7.5 if len(cols) < 9 else 6.5, leading=9.5 if len(cols) < 9 else 8, wordWrap="CJK")
     body = [Paragraph(X.esc(title), st["Title"]), Paragraph(f"{X.esc(name)}, {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", st["Normal"]), Spacer(1, 8), *[Paragraph(X.esc(t), st["Normal"]) for t in intro], Spacer(1, 8)]
     if len(rows) > 2000: body.append(Paragraph(f"The first 2000 of {len(rows)} rows are shown. Use Excel or CSV for the complete list.", st["Normal"]))
     doc = SimpleDocTemplate(o, pagesize=landscape(A4), leftMargin=28, rightMargin=28, topMargin=28, bottomMargin=28, title=title)

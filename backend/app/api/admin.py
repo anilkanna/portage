@@ -155,6 +155,7 @@ def org_del(oid: str, req: Request, a=Depends(need("org.manage")), db=Depends(ge
 # ----- users and roles -----
 class UserIn(BaseModel):
     email: EmailStr; name: str = Field(min_length=1, max_length=200); roles: list[uuid.UUID] = []; organization_id: uuid.UUID | None = None; is_active: bool = True; password: str = Field("", max_length=200)
+    reset_mfa: bool = False
 
 
 def user_json(u): return {"id": str(u.id), "email": u.email, "name": u.name, "active": u.is_active, "mfa": u.mfa_enabled, "roles": [{"id": str(x.id), "name": x.name} for x in u.roles], "organization_id": u.organization_id, "last_login": u.last_login_at}
@@ -195,7 +196,10 @@ def user_edit(uid: uuid.UUID, b: UserIn, req: Request, a=Depends(need("user.mana
     if b.password:
         if p := password_problem(b.password): raise HTTPException(400, p)
         u.password_hash, u.must_change_password = hash_password(b.password), True
-    if b.password or not b.is_active: db.query(M.UserSession).filter_by(user_id=u.id).delete()
+    if b.reset_mfa:
+        if u.id == a.user.id: raise HTTPException(400, "For your own account use My account.")
+        u.mfa_enabled, u.mfa_secret = False, None; audit(db, a, "user.mfa_reset", uid, ip(req))
+    if b.password or b.reset_mfa or not b.is_active: db.query(M.UserSession).filter_by(user_id=u.id).delete()
     audit(db, a, "user.changed", uid, ip(req), active=b.is_active, password=bool(b.password)); db.commit(); return user_json(u)
 
 

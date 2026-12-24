@@ -469,9 +469,10 @@ def report_add(b: RepIn, req: Request, p=Depends(project), a=Depends(need("repor
 
 
 @r.get("/reports/{rid}/download")
-def report_get(rid: str, a=Depends(need("report.create")), db=Depends(get_db)):
+def report_get(rid: str, req: Request, a=Depends(need("report.create")), db=Depends(get_db)):
     x = fetch(db, a, M.MigrationReport, rid, "Report")
     if x.kind == "audit" and not a.can("audit.view"): raise HTTPException(403, "You have no permission for this.")
+    audit(db, a, "report.downloaded", x.id, ip(req), kind=x.kind, project=str(x.project_id)); db.commit()
     ct = {"pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "csv": "text/csv", "json": "application/json"}[x.format]
     return Response(storage.get(x.object_key), media_type=ct, headers={"Content-Disposition": f"attachment; filename={x.kind}-{x.created_at:%Y%m%d-%H%M}.{x.format}", "X-Content-Type-Options": "nosniff"})
 
