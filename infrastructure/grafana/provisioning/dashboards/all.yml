@@ -1,0 +1,2 @@
+apiVersion: 1
+providers: [{ name: portage, type: file, options: { path: /dashboards } }]

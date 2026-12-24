@@ -1,0 +1,138 @@
+name: portage
+x-log: &log { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+x-env: &env
+  PORTAGE_PUBLIC_URL: ${PORTAGE_PUBLIC_URL:?run scripts/install.sh first}
+  PORTAGE_DATABASE_URL: postgresql+psycopg://portage_app:${APP_DB_PASSWORD:?}@db/portage
+  PORTAGE_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  PORTAGE_SECRET_KEY: ${PORTAGE_SECRET_KEY:?}
+  PORTAGE_COOKIE_SECURE: ${PORTAGE_COOKIE_SECURE:-false}
+  PORTAGE_S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:8333}
+  PORTAGE_S3_BUCKET: ${S3_BUCKET:-portage}
+  PORTAGE_S3_REGION: ${S3_REGION:-us-east-1}
+  PORTAGE_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  PORTAGE_S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  PORTAGE_SMTP_HOST: ${SMTP_HOST:-}
+  PORTAGE_SMTP_PORT: ${SMTP_PORT:-587}
+  PORTAGE_SMTP_USER: ${SMTP_USER:-}
+  PORTAGE_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  PORTAGE_SMTP_FROM: ${SMTP_FROM:-}
+  PORTAGE_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  PORTAGE_METRICS_TOKEN: ${METRICS_TOKEN:-}
+x-app: &app
+  image: portage/backend:${PORTAGE_VERSION:-latest}
+  restart: unless-stopped
+  environment: *env
+  logging: *log
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [internal, outside]
+  depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: postgres -c max_connections=300 -c shared_buffers=512MB
+    shm_size: 256m
+    environment: { POSTGRES_USER: portage_owner, POSTGRES_DB: portage, POSTGRES_PASSWORD: "${OWNER_DB_PASSWORD:?}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U portage_owner -d portage"], interval: 5s, timeout: 3s, retries: 20 }
+    logging: *log
+    networks: [internal]
+  redis:
+    image: redis:8.8.6-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?}", REDISCLI_AUTH: "${REDIS_PASSWORD}" }
+    volumes: ["redis:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+    logging: *log
+    networks: [internal]
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: server -dir=/data -s3 -ip=storage -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
+    environment: { AWS_ACCESS_KEY_ID: "${S3_ACCESS_KEY:?}", AWS_SECRET_ACCESS_KEY: "${S3_SECRET_KEY:?}" }
+    volumes: ["objects:/data"]
+    logging: *log
+    networks: [internal]
+  migrate:
+    <<: *app
+    build: ./backend
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m app.setup"
+    environment:
+      <<: *env
+      PORTAGE_OWNER_DATABASE_URL: postgresql+psycopg://portage_owner:${OWNER_DB_PASSWORD}@db/portage
+      PORTAGE_APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      PORTAGE_ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      PORTAGE_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on: { db: { condition: service_healthy } }
+    networks: [internal]
+  api:
+    <<: *app
+    command: sh -c "rm -rf /tmp/prom && mkdir /tmp/prom && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-2} --no-access-log --ws-max-size 65536"
+    environment: { <<: *env, PROMETHEUS_MULTIPROC_DIR: /tmp/prom }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u;u.urlopen('http://127.0.0.1:8000/api/health',timeout=4)"], interval: 15s, timeout: 6s, retries: 5, start_period: 20s }
+  worker:
+    <<: *app
+    command: celery -A app.worker worker -Q migrate -c ${WORKER_CONCURRENCY:-12} -n migrate@%h --loglevel=INFO
+    stop_grace_period: 60s
+    deploy: { replicas: "${WORKER_REPLICAS:-1}" }
+    healthcheck: { test: ["CMD-SHELL", "celery -A app.worker inspect ping -d migrate@$$HOSTNAME -t 8 | grep -q pong"], interval: 60s, timeout: 25s, retries: 3, start_period: 30s }
+  worker-default:
+    <<: *app
+    command: celery -A app.worker worker -Q default,clock -c ${DEFAULT_CONCURRENCY:-6} -n default@%h --loglevel=INFO
+    stop_grace_period: 60s
+    healthcheck: { test: ["CMD-SHELL", "celery -A app.worker inspect ping -d default@$$HOSTNAME -t 8 | grep -q pong"], interval: 60s, timeout: 25s, retries: 3, start_period: 30s }
+  scheduler:
+    <<: *app
+    command: celery -A app.worker beat -s /tmp/beat --loglevel=WARNING
+  web:
+    image: portage/web:${PORTAGE_VERSION:-latest}
+    build: ./frontend
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *log
+    networks: [internal]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 5 }
+  proxy:
+    image: nginx:1.30.9-alpine
+    restart: unless-stopped
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8095}:8080"]
+    volumes: ["./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: { api: { condition: service_healthy }, web: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"], interval: 15s, timeout: 5s, retries: 5 }
+    logging: *log
+    networks: [internal, outside]
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    profiles: [monitoring]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "printf %s \"$$METRICS_TOKEN\" > /tmp/token && exec prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=30d"]
+    environment: { METRICS_TOKEN: "${METRICS_TOKEN:-}" }
+    volumes: ["./infrastructure/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./infrastructure/alerts.yml:/etc/prometheus/alerts.yml:ro", "prometheus:/prometheus"]
+    networks: [internal]
+  loki:
+    image: grafana/loki:3.6.24
+    profiles: [monitoring]
+    restart: unless-stopped
+    volumes: ["loki:/loki"]
+    networks: [internal]
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: run /etc/alloy/config.alloy
+    volumes: ["./infrastructure/alloy.config:/etc/alloy/config.alloy:ro", "/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [internal]
+  grafana:
+    image: grafana/grafana:13.0.16
+    profiles: [monitoring]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3095}:3000"]
+    environment: { GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-}", GF_USERS_ALLOW_SIGN_UP: "false", GF_ANALYTICS_REPORTING_ENABLED: "false" }
+    volumes: ["./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro", "./infrastructure/grafana/dashboards:/dashboards:ro", "grafana:/var/lib/grafana"]
+    networks: [internal, outside]
+networks: { internal: { internal: true }, outside: {} }
+volumes: { db: {}, redis: {}, objects: {}, prometheus: {}, loki: {}, grafana: {} }

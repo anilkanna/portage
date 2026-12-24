@@ -1,0 +1,37 @@
+groups:
+  - name: portage
+    rules:
+      - alert: PortageApiDown
+        expr: up{job="portage"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "The Portage API does not answer" }
+      - alert: PortageWorkerSilent
+        expr: portage_oldest_heartbeat_seconds > 180
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "A running job gave no sign of life and was not taken over" }
+      - alert: PortageQueueStuck
+        expr: portage_jobs{status="queued"} > 0 and on() portage_running_workers == 0
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "Jobs are waiting but no worker runs" }
+      - alert: PortageThrottled
+        expr: sum(rate(portage_requests_total{outcome="throttled"}[10m])) / sum(rate(portage_requests_total[10m])) > 0.2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Providers refuse more than 20 % of the requests, lower the number of parallel mailboxes" }
+      - alert: PortageErrorsGrow
+        expr: delta(portage_open_errors[30m]) > 100
+        labels: { severity: warning }
+        annotations: { summary: "More than 100 new open errors in 30 minutes" }
+      - alert: PortageConnectionBroken
+        expr: portage_connections{status="error"} > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "A provider connection does not work" }
+      - alert: PortageApiErrors
+        expr: sum(rate(portage_api_seconds_count{status=~"5.."}[5m])) > 0.1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "The API answers with internal errors" }

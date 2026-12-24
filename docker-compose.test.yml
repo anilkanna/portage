@@ -1,0 +1,20 @@
+# Adds the stand-in provider servers. Use it only for tests: docker compose -p portage-test -f docker-compose.yml -f docker-compose.test.yml
+x-sim: &sim
+  PORTAGE_GOOGLE_TOKEN_URL: http://sim:9000/google/token
+  PORTAGE_GOOGLE_API_URL: http://sim:9000/google
+  PORTAGE_GMAIL_API_URL: http://sim:9000/google
+  PORTAGE_PEOPLE_API_URL: http://sim:9000/google/people
+  PORTAGE_ADMIN_API_URL: http://sim:9000/google
+  PORTAGE_MS_LOGIN_URL: http://sim:9000/ms
+  PORTAGE_GRAPH_URL: http://sim:9000/graph/v1.0
+  PORTAGE_STALE_SECONDS: "30"
+  PORTAGE_ALLOW_PRIVATE_HOSTS: "1"
+services:
+  sim:
+    image: portage/sim:test
+    build: { context: ./backend, dockerfile: simulators/Dockerfile, args: { BASE: "portage/backend:${PORTAGE_VERSION:-latest}" } }
+    command: uvicorn simulators.app:app --host 0.0.0.0 --port 9000 --no-access-log
+    networks: [internal]
+  api: { environment: *sim }
+  worker: { environment: *sim }
+  worker-default: { environment: *sim }
