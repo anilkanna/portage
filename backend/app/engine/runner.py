@@ -140,7 +140,7 @@ class Run:
             self.src, self.dst = build(self.db, self.db.get(P, self.project.source_connection_id)), build(self.db, self.db.get(P, self.project.dest_connection_id))
             self.native = (self.src.platform == self.dst.platform == "microsoft" and self.cfg.get("m365_native", True) and self.w in (MAIL, CAL)
                            and self.src.has("MailboxItem.Export.All") and self.dst.has("MailboxItem.ImportExport.All"))
-            self.people = {m.source_email.lower(): m.dest_email for m in self.db.query(M.UserMapping).filter(M.UserMapping.project_id == self.project.id, M.UserMapping.dest_email != "")}
+            self.people = {a.lower(): b for a, b in self.db.query(M.UserMapping.source_email, M.UserMapping.dest_email).filter(M.UserMapping.project_id == self.project.id, M.UserMapping.dest_email != "")} if self.w == CAL else {}      # only calendars need it, and it grows with the project
             self.table = {k.lower(): v for k, v in (self.cfg.get("folder_map") or {}).items()}
             self.limit = int(self.opt.get("item_limit") or 0)
             self.log(f"{self.w} {self.src_user} to {self.dst_user} started" + (", complete copies" if self.native else ""))

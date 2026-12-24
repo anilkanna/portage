@@ -28,8 +28,8 @@ Google: Gmail, Calendar, People, Admin Directory, Admin Reports. Microsoft: Grap
 
 | Test | Result |
 |---|---|
-| Conversion, whole copies, recovery, API | @BACKEND@ passed |
-| Browser: first sign-in, connections, project, discovery, mapping, run, live view, errors, validation, report, assistant, cutover, automation, limited user, 16 pages in phone size | 5 of 5 passed, no error in the browser |
+| Conversion, whole copies, recovery, API | 74 of 74 passed |
+| Browser (before the last small speed correction in the engine): first sign-in, connections, project, discovery, mapping, run, live view, errors, validation, report, assistant, cutover, automation, limited user, 16 pages in phone size | 5 of 5 passed, no error in the browser |
 | Lost answers with double messages and messages without ID | 48 of 48 repeats passed |
 | Backup and restore on the running system | all counts equal |
 | IMAP | only the refused connection and the conversion. No copy from a real IMAP server. |
@@ -40,7 +40,8 @@ Google: Gmail, Calendar, People, Admin Directory, Admin Reports. Microsoft: Grap
 2. **Lost double copies:** two real copies of one message could be taken for one after an interruption.
 3. **Live view:** was refused behind the proxy.
 4. **Restore:** an older backup would have copied newer mail again.
-5. **Sign-in form:** could have put the password into the address line if someone was faster than the page.
+5. **Slow large projects:** 10,000 mailboxes took 1,064 seconds, now 445.
+6. **Sign-in form:** could have put the password into the address line if someone was faster than the page.
 
 ## 5. Security
 
@@ -50,7 +51,13 @@ Details in [Security](12-Security.md). Secrets encrypted, tenants separated in t
 
 Measured on one computer with 8 cores, with stand-in servers on the same computer, 12 worker processes. Details in [Performance](19-Performance-Results.md).
 
-@PERF@
+| Mailboxes | Messages | Discovery | Copy | Messages per second | Mailboxes per minute | Status page | Exactly once |
+|---|---|---|---|---|---|---|---|
+| 1 | 5 | 1.1 s | 0.6 s | too short to say | too short to say | | yes |
+| 100 | 500 | 3.2 s | 8.6 s | 58 | 701 | | yes |
+| 1,000 | 3,000 | 13 s | 47 s | 64 | 1,288 | 66 ms | yes |
+| 5,000 | 15,000 | 70 s | 220 s | 68 | 1,360 | 142 ms | yes |
+| 10,000 | 30,000 | 142 s | 445 s | 67 | 1,348 | 253 ms | yes |
 
 This shows what the program itself can do. In reality Google and Microsoft set the speed: about 100 messages per minute for each Gmail source mailbox.
 
