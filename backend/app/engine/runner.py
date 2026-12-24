@@ -84,6 +84,7 @@ class Run:
         self.containers, self.clock = {}, threading.RLock()
         self.src_user, self.dst_user = self.map.source_email, self.map.dest_email
         self.done_now = 0
+        self.claimed = {}      # copies in the destination that this run gave to an item
 
     def close(self):
         self.pool.shutdown(wait=True, cancel_futures=True)
@@ -327,11 +328,12 @@ class Run:
             work.append((r, Ref(r.source_id, r.container, r.size, meta={k: v for k, v in (r.meta or {}).items() if k != "ck"}), exist[r.source_id].dest_id if r.source_id in exist else None))
         self.commit()
         futs = [(r, dest, self.pool.submit(self.one, r.id, ref, dest, recover or bool((r.meta or {}).get("ambiguous")))) for r, ref, dest in work]
-        tally = {}
+        tally, made = {}, {f.result()["dest_id"] for _, _, f in futs if not f.exception() and f.result()["result"] == "migrated" and not f.result()["found"]}
         fatal, inc = None, {"migrated": 0, "updated": 0, "attachments": 0, "bytes": 0}
         for r, dest, f in futs:
             try:
                 res = f.result()
+                if res.get("found") and res["dest_id"] in made: raise ProviderError("dest_write_failure", "The copy that was found belongs to another item, it is looked up again", retryable=True, ambiguous=True)
             except ProviderError as e:
                 fatal = self.item_failed(r, e, dest) or fatal
                 continue
@@ -403,15 +405,28 @@ class Run:
             else:
                 have = None
                 if recover or self.cfg.get("check_destination") and self.w == MAIL:
-                    have = self.dst.find_existing(self.dst_user, self.w, it, stamp)
+                    have = self.free(self.dst.find_existing(self.dst_user, self.w, it, stamp), item_id)
                     if have and not recover: return {"result": "skipped", "reason": "already in the destination", "size": it.size}
                 if self.filters.d.get("exclude_duplicates") and self.w == MAIL and it.message_id and self.dst.find_existing(self.dst_user, self.w, it, stamp) and not recover:
                     return {"result": "skipped", "reason": "duplicate message", "size": it.size}
                 if have:
                     from ..providers.base import Created
-                    new = Created(have, ["found after an interruption"])
+                    # two copies with one Message-ID can lie in different folders, so the folder and the marks are set again
+                    new = self.dst.update_destination_item(self.dst_user, self.w, have, it, cid, tag_ids, stamp) if self.w == MAIL else Created(have)
+                    new.notes = [*new.notes, "found after an interruption"]
                 else: new = self.dst.create_destination_item(self.dst_user, self.w, it, cid, tag_ids, stamp)
-        return {"result": "updated" if dest else "migrated", "dest_id": new.id, "fp": fp, "notes": list(dict.fromkeys(it.notes + notes + new.notes)), "atts": atts, "size": it.size, "mid": mime.h16(it.message_id) if it.message_id else ""}
+                with self.clock: self.claimed.setdefault(new.id, item_id)
+        return {"found": not dest and bool(have), "result": "updated" if dest else "migrated", "dest_id": new.id, "fp": fp, "notes": list(dict.fromkeys(it.notes + notes + new.notes)), "atts": atts, "size": it.size, "mid": mime.h16(it.message_id) if it.message_id else ""}
+
+    def free(self, ids, item_id):
+        """The first copy that does not belong to another item. Two real copies of a message share one Message-ID."""
+        if not ids: return None
+        with session_for(self.tenant) as db:
+            used = {x for x, in db.query(M.ItemMapping.dest_id).filter(M.ItemMapping.mapping_id == self.map.id, M.ItemMapping.workload == self.w, M.ItemMapping.dest_id.in_(ids))}
+        with self.clock:
+            for i in ids:
+                if i not in used and self.claimed.get(i, item_id) == item_id: self.claimed[i] = item_id; return i
+        return None
 
     def label(self, name): return self._cont(("label", name.lower()), name.split("/"), "", None)
 

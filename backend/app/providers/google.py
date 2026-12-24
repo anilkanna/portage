@@ -415,12 +415,12 @@ class Google(Provider):
     def find_existing(self, email, workload, item, stamp):
         if workload == MAIL:
             mid = item.message_id.strip("<>") or f"{stamp}@portage.invalid"
-            j = self.api.request("GET", self.gm + "/messages", user=email, cost=5, params={"q": f"rfc822msgid:{mid}", "includeSpamTrash": "true", "maxResults": 1})
-            return j["messages"][0]["id"] if j.get("messages") else None
-        if workload == CAL: return None                     # import is idempotent
+            j = self.api.request("GET", self.gm + "/messages", user=email, cost=5, params={"q": f"rfc822msgid:{mid}", "includeSpamTrash": "true", "maxResults": 100})
+            return [x["id"] for x in j.get("messages", [])]
+        if workload == CAL: return []                     # import is idempotent
         for x in self._all(self.ppl + "/people/me/connections", "connections", {"personFields": "clientData", "pageSize": 1000}, email):
-            if any(d.get("key") == "portage" and d.get("value") == stamp for d in x.get("clientData", [])): return x["resourceName"]
-        return None
+            if any(d.get("key") == "portage" and d.get("value") == stamp for d in x.get("clientData", [])): return [x["resourceName"]]
+        return []
 
     def update_destination_item(self, email, workload, dest_id, item, container_id, tag_ids, stamp):
         if workload == MAIL:

@@ -3,7 +3,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
 RUN useradd -u 10001 -m app && mkdir -p /data/objects && chown app /data/objects
 COPY requirements.lock .
-RUN pip install --no-cache-dir -r requirements.lock
+# pip is not needed afterwards and brings old copies of libraries
+RUN pip install --no-cache-dir -r requirements.lock && pip uninstall -y pip
 COPY alembic.ini ./
 COPY migrations migrations
 COPY app app

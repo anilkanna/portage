@@ -330,7 +330,8 @@ class Microsoft(Provider):
             c = self._f[email].get(ref.container) or Container("", ["Recovered items"])
             it = Item("mail", known=c.known, folder=[] if c.known else c.path, tags=list(m["c"]), read=m["r"], flagged=m["f"], draft=m["d"], importance=m["i"], message_id=m["m"] or "",
                       received=datetime.fromisoformat(m["t"].replace("Z", "+00:00")).timestamp() if m["t"] else 0)
-            if target == "native":
+            if target == "native" and not it.message_id: it.notes.append("copied part by part, because the message has no Message-ID")   # a complete copy could not be found again after an interruption
+            elif target == "native":
                 it.kind, it.native = "native", self._export(email, ref.id); it.size = len(it.native) * 3 // 4
                 return it
             it.raw = self.api.request("GET", f"{b}/messages/{ref.id}/$value", user=email, headers=IMM, raw=True).content
@@ -346,7 +347,7 @@ class Microsoft(Provider):
                 x = self.api.request("GET", f"{b}/events/{ref.id}", user=email, headers=IMM, params={"$select": "id,cancelledOccurrences,exceptionOccurrences", "$expand": "exceptionOccurrences"})
                 e.update(cancelledOccurrences=x.get("cancelledOccurrences"), exceptionOccurrences=x.get("exceptionOccurrences"))
             it = Item("event", data=C.from_graph(e), message_id=e.get("iCalUId", ""), size=len(json.dumps(e)))
-            if target == "native": it.kind, it.native = "native", self._export(email, ref.id)
+            if target == "native" and it.message_id: it.kind, it.native = "native", self._export(email, ref.id)
             return it
         base = b + ("/contacts" if ref.container in ("", "contacts") else f"/contactFolders/{ref.container}/contacts")
         j = self.api.request("GET", f"{base}/{ref.id}", user=email, headers=IMM)
@@ -482,14 +483,13 @@ class Microsoft(Provider):
     def find_existing(self, email, workload, item, stamp):
         coll = {MAIL: "messages", CAL: "events", CON: "contacts"}[workload]
         if item.kind == "native":
-            if not item.message_id: return None
+            if not item.message_id: return []
             f = f"internetMessageId eq '{item.message_id.replace(chr(39), chr(39) * 2)}'" if workload == MAIL else f"iCalUId eq '{item.message_id}'"
             v = self.api.request("GET", f"{self.u(email)}/{coll}", user=email, params={"$filter": f, "$select": "id"}, headers=IMM).get("value", [])
-            return v[0]["id"] if v else None
+            return [x["id"] for x in v]
         for i in self._find_prop(email, coll, stamp + "|partial"):       # our own unfinished copy
             self.api.request("DELETE", f"{self.u(email)}/{coll}/{i}", user=email, headers=IMM, ok404=True)
-        hit = self._find_prop(email, coll, stamp)
-        return hit[0] if hit else None
+        return self._find_prop(email, coll, stamp)
 
     def update_destination_item(self, email, workload, dest_id, item, container_id, tag_ids, stamp):
         b = self.u(email)

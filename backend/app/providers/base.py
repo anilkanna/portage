@@ -75,7 +75,7 @@ class Provider:
     def discover_items(self, email, workload, cursor: dict, filters) -> Page: raise NotImplementedError
     def read_item(self, email, workload, ref: Ref, target: str) -> Item: raise NotImplementedError
     def create_destination_item(self, email, workload, item: Item, container_id: str, tag_ids: list, stamp: str) -> Created: raise NotImplementedError
-    def find_existing(self, email, workload, item: Item, stamp: str) -> str | None: raise NotImplementedError
+    def find_existing(self, email, workload, item: Item, stamp: str) -> list[str]: raise NotImplementedError      # every copy that could be this item
     def update_destination_item(self, email, workload, dest_id, item: Item, container_id: str, tag_ids: list, stamp: str) -> Created: raise NotImplementedError
     def list_changes(self, email, workload, cursor: dict) -> Page: raise NotImplementedError
     def create_checkpoint(self, email, workload) -> dict: return {}

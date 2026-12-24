@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the backend tests in parallel groups. Each group has its own database and its own stand-in providers.
+# Runs the backend tests in parallel groups. K="name" picks tests, REPEAT=10 repeats them until one fails.
+# Each group has its own database and its own stand-in providers.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 I=portage/backend:latest; N=ptest$$; A=${*:-transform flows/1/3 flows/2/3 flows/3/3 recovery/1/3 recovery/2/3 recovery/3/3 api}
@@ -14,6 +15,6 @@ docker run --rm --network $N $(env_for 0) -v "$PWD/backend:/srv:ro" $I sh -c "al
 k=0; pids=()
 for g in $A; do      # every group gets a copy of the prepared database
   k=$((k+1)); docker exec $N-db psql -qU postgres -c "create database t$k template t0" >/dev/null; f=${g%%/*}; shard=${g#$f}; shard=${shard#/}
-  ( docker run --rm --name $N-$k --network $N $(env_for $k) -e SHARD=$shard -v "$PWD/backend:/srv:ro" $I python -m pytest -q --tb=short -p no:cacheprovider --durations=3 tests/test_$f.py > /tmp/$N-$k.log 2>&1; r=$?; echo "== $g (exit $r)"; tail -${LINES_OUT:-25} /tmp/$N-$k.log; rm -f /tmp/$N-$k.log; exit $r ) & pids+=($!)
+  ( docker run --rm --name $N-$k --network $N $(env_for $k) -e SHARD=$shard -e K="${K:-}" -e REPEAT="${REPEAT:-1}" -v "$PWD/backend:/srv:ro" $I sh -c 'r=0; for i in $(seq $REPEAT); do python -m pytest -q --tb=short -p no:cacheprovider --durations=3 -k "$K" "$0" || { r=$?; break; }; done; exit $r' tests/test_$f.py > /tmp/$N-$k.log 2>&1; r=$?; echo "== $g (exit $r)"; tail -${LINES_OUT:-25} /tmp/$N-$k.log; rm -f /tmp/$N-$k.log; exit $r ) & pids+=($!)
 done
 bad=0; for p in "${pids[@]}"; do wait $p || bad=1; done; exit $bad

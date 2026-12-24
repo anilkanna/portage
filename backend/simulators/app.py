@@ -104,6 +104,14 @@ async def seed(r: Request):
     for n in names:
         b = S["boxes"][n.lower()] = Box(n.lower(), pl); b.shared = "shared" in n
         if d.get("kind") == "rich": rich(b)
+        elif d.get("kind") == "twins":      # real double copies in two places, and messages without a Message-ID
+            two = [b.folder("One"), b.folder("Two")] if pl == "microsoft" else ["One", "Two"]
+            if pl == "google":
+                for x in two: b.labels[x] = {"id": x, "name": x, "type": "user"}
+            for i in range(d.get("messages", 8)):
+                for k, f in enumerate(two):
+                    raw = raw_msg(i, to=n, mid=f"<twin{i}@partner.example>" if i % 2 else "")
+                    gmail_put(b, raw, [f]) if pl == "google" else graph_put(b, raw, f, isRead=bool(k))
         else:
             for i in range(d.get("messages", 0)):
                 raw = raw_msg(i, to=n, size=d.get("size", 0))

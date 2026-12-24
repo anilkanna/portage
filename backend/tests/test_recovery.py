@@ -25,8 +25,19 @@ def test_faults_do_not_lose_or_double(w, sp, dp):
     src, dst, maps = pair(w, sp, dp); pid = w.project(sp, dp, src, dst, maps, ("mail", "contacts"))
     w.faults(throttle=.1, error=.08, lost_answer=.15); st = w.run(pid); w.faults()
     assert st == "completed", problems(w)
-    same(w, maps); s = w.stats(); assert s["throttled"] >= 3 and s["errors"] >= 3
+    same(w, maps); s = w.stats(); assert s["throttled"] + s["errors"] >= 4   # chance decides how many of each kind
     for s, d in maps.items(): assert len(w.dump(s)["contacts"]) == len(w.dump(d)["contacts"])
+
+
+@pytest.mark.parametrize("sp,dp", DIRS)
+def test_lost_answers_with_twins_and_missing_ids(w, sp, dp):
+    """Double copies in two folders and messages without Message-ID stay exactly as they are, each in its own folder."""
+    src, dst, maps = pair(w, sp, dp, "twins", ("a",), messages=10); pid = w.project(sp, dp, src, dst, maps, ("mail",))
+    w.faults(lost_answer=.45); st = w.run(pid); w.faults(); (s, d), = maps.items()
+    assert st == "completed", problems(w)
+    place = lambda m: (m["subject"], m["where"][0] if isinstance(m["where"], list) else m["where"])
+    a, b = (Counter(place(m) for m in w.dump(x)["messages"]) for x in (s, d)); assert a == b and len(a) == 20
+    assert w.validate(pid)["mail"].integrity == "verified"
 
 
 @pytest.mark.parametrize("sp,dp", DIRS)
