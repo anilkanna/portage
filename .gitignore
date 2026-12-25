@@ -10,3 +10,4 @@ first-login.txt
 next-env.d.ts
 .pytest_cache/
 test-results/
+desktop/dist/

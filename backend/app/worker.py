@@ -9,7 +9,9 @@ from .config import settings
 from .db import engine, session_for
 from .logs import setup
 
-app = Celery("portage", broker=settings().redis_url)
+LOCAL = not settings().redis_url      # desktop version: tasks run in threads of this process
+if LOCAL: from .local import task_class
+app = Celery("portage", broker="memory://", task_cls=task_class()) if LOCAL else Celery("portage", broker=settings().redis_url)
 app.conf.update(task_ignore_result=True, task_acks_late=True, task_reject_on_worker_lost=False, worker_prefetch_multiplier=1, broker_connection_retry_on_startup=True, task_default_queue="default", timezone="UTC",
                 task_routes={"job": {"queue": "migrate"}, "tick": {"queue": "clock"}, "housekeeping": {"queue": "clock"}}, broker_transport_options={"visibility_timeout": 86400}, worker_send_task_events=False,
                 beat_schedule={"tick": {"task": "tick", "schedule": 5.0, "options": {"expires": 5}}, "housekeeping": {"task": "housekeeping", "schedule": 3600.0}}, worker_max_tasks_per_child=200)

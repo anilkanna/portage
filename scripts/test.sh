@@ -9,7 +9,8 @@ docker network create $N >/dev/null
 docker run -d --rm --name $N-db --network $N --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=x postgres:17-alpine -c fsync=off >/dev/null
 docker run -d --rm --name $N-redis --network $N redis:8.8.6-alpine >/dev/null
 until docker exec $N-db pg_isready -q -h 127.0.0.1; do sleep .3; done
-env_for() { echo "-e PORTAGE_APP_DB_PASSWORD=x -e PORTAGE_REDIS_URL=redis://$N-redis:6379/$1 -e PORTAGE_DATABASE_URL=postgresql+psycopg://portage_app:x@$N-db/t$1 -e PORTAGE_OWNER_DATABASE_URL=postgresql+psycopg://postgres:x@$N-db/t$1"; }
+R() { [ -n "${LOCAL:-}" ] || echo redis://$N-redis:6379/$1; }      # LOCAL=1 tests the desktop mode without Redis
+env_for() { echo "-e PORTAGE_APP_DB_PASSWORD=x -e PORTAGE_REDIS_URL=$(R $1) -e PORTAGE_DATABASE_URL=postgresql+psycopg://portage_app:x@$N-db/t$1 -e PORTAGE_OWNER_DATABASE_URL=postgresql+psycopg://postgres:x@$N-db/t$1"; }
 docker exec $N-db psql -qU postgres -c "create database t0" >/dev/null
 docker run --rm --network $N $(env_for 0) -v "$PWD/backend:/srv:ro" $I sh -c "alembic upgrade head 2>/tmp/mig || { tail -5 /tmp/mig; exit 1; }" || exit 1
 k=0; pids=()

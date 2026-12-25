@@ -33,6 +33,14 @@ Start with 2 to 5 test mailboxes, then a pilot of 10.
 | Google to Google | Chats are not copied |
 | Microsoft 365 to Microsoft 365 | Without the export permission the mail is rebuilt. A message without a Message-ID is always rebuilt. |
 
+## Desktop version
+
+- The Mac files were never started on a Mac. Only their contents were checked: chip, libraries, signatures.
+- The Windows file was tested with Wine on Linux, not on a real Windows.
+- The files have no paid signature. Windows and macOS warn at the first start.
+- macOS 15 or newer is needed. On Intel Macs two libraries are older, because no newer ready files exist: `cryptography` 48.0.1 has three known weaknesses. Portage does not use the functions concerned. The server version and the other files have the present version.
+- No automatic updates. The key for stored sign-ins lies in the data folder.
+
 ## Technical
 
 - Gmail lets one program read about 100 messages per minute and mailbox. A mailbox with 100,000 messages needs about 17 hours.

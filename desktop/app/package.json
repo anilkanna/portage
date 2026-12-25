@@ -1,0 +1,15 @@
+{
+  "name": "portage",
+  "productName": "Portage",
+  "version": "1.0.0",
+  "description": "Moves mail, calendars and contacts between Google Workspace and Microsoft 365",
+  "author": {
+    "name": "Portage",
+    "email": "support@portage.example"
+  },
+  "homepage": "https://portage.example",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "desktopName": "portage.desktop"
+}

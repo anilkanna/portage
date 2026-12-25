@@ -2,6 +2,11 @@
 
 Moves mail, calendars and contacts between Google Workspace and Microsoft 365, in all four directions, for many customers and mailboxes.
 
+There are two versions:
+
+- **Normal program** for one person: one file for Windows, Mac or Linux, nothing else needed. See [Desktop version](docs/22-Desktop-Version.md).
+- **Server** for a team, with Docker:
+
 ```bash
 scripts/install.sh
 ```
@@ -22,7 +27,7 @@ Then open http://localhost:8095. The first sign-in is in the file `.env` (`ADMIN
 
 ## Folders
 
-`backend` program, engine, tests and stand-in servers. `frontend` pages and browser test. `infrastructure` nginx, monitoring. `scripts` install, backup, restore, tests. `docs` documents.
+`desktop` window program and installers. `backend` program, engine, tests and stand-in servers. `frontend` pages and browser test. `infrastructure` nginx, monitoring. `scripts` install, backup, restore, tests. `docs` documents.
 
 ## Tests
 

@@ -1,4 +1,6 @@
 import json, logging, sys, time
+from logging.handlers import RotatingFileHandler
+from .config import settings
 
 
 class Json(logging.Formatter):
@@ -9,6 +11,7 @@ class Json(logging.Formatter):
 
 
 def setup():
-    h = logging.StreamHandler(sys.stdout); h.setFormatter(Json())
+    f = settings().log_file
+    h = RotatingFileHandler(f, maxBytes=10_000_000, backupCount=3, encoding="utf-8") if f else logging.StreamHandler(sys.stdout); h.setFormatter(Json())
     root = logging.getLogger(); root.handlers, root.level = [h], logging.INFO
     for n in ("httpx", "httpx2", "httpcore", "botocore", "urllib3"): logging.getLogger(n).setLevel(logging.WARNING)      # request lines would show addresses

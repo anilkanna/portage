@@ -19,7 +19,10 @@ key = s.get(SIM + "/_sim/service-account").json()
 def wait(f, limit=1500, every=1.0):
     t = time.time()
     while time.time() - t < limit:
-        if (x := f()) is not None: return x
+        try:
+            if (x := f()) is not None: return x
+        except httpx.TransportError:      # the crash test of the desktop version stops the engine on purpose
+            if not os.environ.get("CRASH"): raise
         time.sleep(every)
     sys.exit("time limit reached")
 

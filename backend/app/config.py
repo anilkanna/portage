@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://portage_app:portage@db/portage"
     owner_database_url: str = ""
     app_db_password: str = ""
-    redis_url: str = "redis://redis:6379/0"
+    redis_url: str = "redis://redis:6379/0"      # empty = desktop version, everything in one process
+    log_file: str = ""
     secret_key: str = ""          # base64 Fernet keys, comma separated, newest first
     cookie_secure: bool = False
     session_hours: int = 12

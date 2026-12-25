@@ -21,6 +21,9 @@ _r = None
 
 def client():
     global _r
+    if _r is None and not settings().redis_url:
+        from ..local import store
+        _r = store
     if _r is None:
         _r = redis.Redis.from_url(settings().redis_url, socket_timeout=5, socket_connect_timeout=5)
     return _r
@@ -36,12 +39,12 @@ class Limiter:
     def __init__(self, scope: str, rate: float, capacity: float):
         k = settings().sim_rate_scale if settings().simulated else 1
         self.scope, self.rate, self.cap = scope, rate * k, capacity * k
-        self._script = client().register_script(LUA)
+        self._script = client().register_script(LUA) if settings().redis_url else None
 
     def acquire(self, key: str, cost: float = 1):
         while True:
             try:
-                wait = float(self._script(keys=[f"rl:{self.scope}:{key}", f"rlp:{self.scope}:{key}"], args=[self.rate, self.cap, cost]))
+                wait = client().bucket(self.scope, key, self.rate, self.cap, cost) if self._script is None else float(self._script(keys=[f"rl:{self.scope}:{key}", f"rlp:{self.scope}:{key}"], args=[self.rate, self.cap, cost]))
             except redis.RedisError:
                 time.sleep(cost / self.rate)      # without Redis go slowly instead of without limit
                 return
@@ -50,6 +53,7 @@ class Limiter:
             time.sleep(min(wait, 30) + 0.005)
 
     def penalize(self, key: str, seconds: float):
+        if self._script is None: return client().penalize(self.scope, key, seconds)
         try:
             r, k = client(), f"rl:{self.scope}:{key}"
             f = float(r.hget(k, "f") or 1)

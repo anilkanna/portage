@@ -1,0 +1,75 @@
+{
+  "appId": "com.portage.desktop",
+  "productName": "Portage",
+  "copyright": "Portage",
+  "electronVersion": "45.8.2",
+  "electronDist": "/cache/electron",
+  "directories": {
+    "app": "/src/app",
+    "output": "/out"
+  },
+  "files": [
+    "**/*"
+  ],
+  "npmRebuild": false,
+  "publish": null,
+  "compression": "normal",
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "/src/app/icon.png",
+    "extraResources": [
+      {
+        "from": "/cache/parts/win-x64",
+        "to": "parts",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "artifactName": "Portage-${version}-Windows.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Portage",
+    "deleteAppDataOnUninstall": false,
+    "runAfterFinish": true
+  },
+  "linux": {
+    "target": [
+      "deb",
+      "rpm",
+      "AppImage"
+    ],
+    "executableName": "portage",
+    "category": "Office",
+    "icon": "/src/app/icon.png",
+    "maintainer": "Portage <support@portage.example>",
+    "extraResources": [
+      {
+        "from": "/cache/parts/linux-x64",
+        "to": "parts",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "artifactName": "Portage-${version}-Linux.${ext}",
+    "syncDesktopName": true
+  },
+  "deb": {
+    "compression": "xz"
+  },
+  "rpm": {
+    "fpm": [
+      "--rpm-compression",
+      "gzip"
+    ]
+  }
+}
