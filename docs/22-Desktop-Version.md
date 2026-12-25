@@ -64,7 +64,7 @@ Uninstalling does not delete this folder. Delete it yourself when you do not nee
 | File | Test |
 |---|---|
 | .deb | Installed on fresh Ubuntu 24.04 and Debian 12, started, closed, removed |
-| .rpm | Installed on fresh Fedora 43, started, closed |
+| .rpm | Installed on fresh Fedora 43, started, closed, removed (empty folders stay in `/opt/Portage`) |
 | .AppImage | Started on Ubuntu 24.04, closed |
 | Linux program | The complete browser test in its window, all engine tests, two hard stops in the middle of a copy: every message arrived exactly once |
 | Windows .exe | With Wine on Linux: installed, account created, signed in, mail copied, closed, removed. **Not on a real Windows.** |
