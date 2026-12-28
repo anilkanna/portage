@@ -4,6 +4,10 @@ Moves mail, calendars and contacts between Google Workspace and Microsoft 365, i
 
 **[Download for Windows, Mac or Linux](https://github.com/anilkanna/portage/releases/latest)**
 
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/anilkanna)
+
+Portage is free. A donation is welcome, but never needed.
+
 There are two versions:
 
 - **Normal program** for one person: one file for Windows, Mac or Linux, nothing else needed. See [Desktop version](docs/22-Desktop-Version.md).
