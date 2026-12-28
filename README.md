@@ -2,6 +2,8 @@
 
 Moves mail, calendars and contacts between Google Workspace and Microsoft 365, in all four directions, for many customers and mailboxes.
 
+**[Download for Windows, Mac or Linux](https://github.com/anilkanna/portage/releases/latest)**
+
 There are two versions:
 
 - **Normal program** for one person: one file for Windows, Mac or Linux, nothing else needed. See [Desktop version](docs/22-Desktop-Version.md).
@@ -42,3 +44,7 @@ scripts/test-stack.sh down
 ```
 
 The test stack is a second copy on port 8096 with stand-in servers. It never touches the real one.
+
+## Licence
+
+Open source under the [MIT licence](LICENSE): free to use, change and share. The installers also contain other open source programs, such as PostgreSQL, Python and Electron, which keep their own licences.

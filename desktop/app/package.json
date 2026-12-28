@@ -8,7 +8,7 @@
     "email": "support@portage.example"
   },
   "homepage": "https://portage.example",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "main": "main.js",
   "desktopName": "portage.desktop"
